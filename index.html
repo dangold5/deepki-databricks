@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Databricks for Deepki — Tenant isolation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Deepki palette (deepki.com) */
+    --dk-teal:#00A19A;
+    --dk-deep:#00615C;
+    --dk-aqua:#1FDFD5;
+    --dk-tint:#E6F7F6;
+    --dk-night:#0E2E2C;
+    --dk-night-2:#0A2321;
+    --ink:#3B3D3E;
+    --muted:#6B7280;
+    --bg:#F5F8F8;
+    --card:#FFFFFF;
+    --line:#E3EBEA;
+    --warn:#B45309;
+    --warn-bg:#FEF6E7;
+    --risk:#BE123C;
+    --risk-bg:#FDECEF;
+    --shadow:0 1px 2px rgba(14,46,44,.05),0 8px 24px rgba(14,46,44,.07);
+    --shadow-lg:0 12px 40px rgba(14,46,44,.14);
+    --radius:16px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth;scroll-padding-top:80px}
+  body{
+    font-family:'DM Sans',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    color:var(--ink);background:var(--bg);line-height:1.6;font-size:15px;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:'Space Grotesk','DM Sans',sans-serif;letter-spacing:-.015em;font-weight:500}
+  a{color:inherit}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 22px}
+  .content-wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+
+  /* ---------- NAV ---------- */
+  nav{position:sticky;top:0;z-index:50;background:rgba(14,46,44,.93);
+    backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid rgba(255,255,255,.08)}
+  .nav-in{display:flex;align-items:center;justify-content:center;gap:16px;height:56px}
+  .nav-brand{display:flex;align-items:center;gap:9px;color:#fff;font-weight:500;font-family:'Space Grotesk';white-space:nowrap;font-size:13.5px}
+  .nav-dot{width:20px;height:20px;background:var(--dk-teal);border-radius:6px;display:inline-block;flex:0 0 auto;box-shadow:0 0 0 4px rgba(0,161,154,.2)}
+  .nav-links{display:flex;gap:1px;flex-wrap:wrap;justify-content:center}
+  .nav-links a{color:#BFD3D1;text-decoration:none;font-size:12.5px;padding:6px 9px;border-radius:9px;white-space:nowrap;transition:.18s}
+  .nav-links a:hover{color:#fff;background:rgba(255,255,255,.08)}
+  .nav-links .sep{width:1px;background:rgba(255,255,255,.15);margin:6px 6px}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    background:radial-gradient(1100px 480px at 82% -10%,rgba(0,161,154,.38),transparent 60%),
+               linear-gradient(160deg,var(--dk-night) 0%,var(--dk-night-2) 100%);
+    color:#fff;padding:64px 0 86px;position:relative;overflow:hidden}
+  .hero:after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(560px 280px at 10% 110%,rgba(31,223,213,.14),transparent 60%)}
+  .hero .wrap{position:relative;z-index:2;max-width:920px}
+  .prepared{font-size:14px;color:#CFE0DE;margin-bottom:22px}
+  .eyebrow{display:inline-block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);
+    padding:5px 13px;border-radius:999px;font-size:12.5px;color:#E3EFEE;margin-bottom:20px}
+  .hero h1{font-size:clamp(32px,5vw,50px);line-height:1.08;margin-bottom:14px}
+  .hero .sub{font-size:clamp(16px,2vw,19px);color:#D3E4E2}
+  .hero-cta{margin-top:28px;display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;text-decoration:none;font-weight:500;
+    padding:11px 20px;border-radius:11px;font-size:14.5px;transition:.2s;cursor:pointer;border:none;font-family:inherit}
+  .btn-primary{background:var(--dk-teal);color:#fff;box-shadow:0 8px 24px rgba(0,161,154,.35)}
+  .btn-primary:hover{background:var(--dk-deep);transform:translateY(-1px)}
+  .btn-ghost{background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.2)}
+  .btn-ghost:hover{background:rgba(255,255,255,.15)}
+  .intro-box{margin-top:32px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+    border-left:4px solid var(--dk-aqua);border-radius:13px;padding:16px 20px;max-width:800px}
+  .intro-box p{color:#E3EFEE;font-size:15px}
+
+  /* ---------- OVERVIEW STRIP ---------- */
+  .overview{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);padding:20px 24px;margin-top:-44px;position:relative;z-index:5}
+  .overview h3{font-size:16px;margin-bottom:12px}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .tile{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#FBFDFD;text-decoration:none;display:block;transition:.18s}
+  a.tile:hover{border-color:var(--dk-teal);background:#fff}
+  .tile .k{font-family:'Space Grotesk';font-size:13px;color:var(--dk-teal)}
+  .tile .q{font-family:'Space Grotesk';font-size:17px;color:var(--dk-night);line-height:1.3;margin-top:2px}
+  .tile .a{font-size:13.5px;color:var(--muted);margin-top:6px}
+  .tile .n{font-family:'Space Grotesk';font-size:30px;color:var(--dk-deep);line-height:1.1}
+  .tile .who{font-size:13.5px;color:var(--muted);margin-top:4px}
+
+  /* ---------- PART HEADINGS ---------- */
+  .part{margin:48px 0 4px;display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:10px}
+  .part .lbl{font-family:'Space Grotesk';font-size:12.5px;color:var(--dk-teal);text-transform:uppercase;letter-spacing:.08em}
+  .part h2{font-size:24px;color:var(--dk-night)}
+  .part-lead{color:var(--muted);font-size:15px;margin-top:10px;max-width:780px}
+
+  /* ---------- SECTIONS / CARDS ---------- */
+  section.block{padding:24px 0 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden;transition:.25s}
+  .card:hover{box-shadow:var(--shadow-lg)}
+  .card-head{display:flex;gap:14px;padding:20px 24px 16px;align-items:flex-start}
+  .num-badge{font-size:12px;font-weight:500;color:#fff;background:var(--dk-deep);border-radius:8px;
+    padding:3px 9px;font-family:'Space Grotesk';flex:0 0 auto;margin-top:3px}
+  .num-badge.alt{background:var(--dk-teal)}
+  .card h3{font-size:19px;color:var(--dk-night)}
+  .card .tagline{color:var(--muted);font-size:15px;margin-top:3px}
+  .card-text{padding:0 24px 18px;font-size:15px}
+  .card-text p + p{margin-top:8px}
+  .card-text > * + .benefit,.card-text > * + .note,.card-text > * + table{margin-top:14px}
+
+  .diagram{margin:4px 0 6px;border:1px solid var(--line);border-radius:12px;background:#FBFDFD;padding:10px}
+  .diagram svg{display:block;width:100%;height:auto}
+  .diagram svg text{font-family:'DM Sans',system-ui,sans-serif}
+  .caption{font-size:13px;color:var(--muted);margin-top:8px}
+
+  .toggle{margin:0 24px 20px;width:calc(100% - 48px);background:#F6FAFA;border:1px solid var(--line);
+    border-radius:11px;padding:11px 15px;display:flex;align-items:center;gap:10px;cursor:pointer;
+    font-size:14px;color:var(--ink);transition:.18s;font-family:inherit;text-align:left}
+  .toggle:hover{background:var(--dk-tint);border-color:#cfe5e3}
+  .toggle .chev{transition:transform .25s;font-size:11px;color:var(--muted)}
+  .toggle[aria-expanded="true"] .chev{transform:rotate(180deg)}
+  .panel{max-height:0;overflow:hidden;transition:max-height .4s ease;padding:0 24px}
+  .panel-in{padding:0 0 22px}
+
+  ol.steps{list-style:none;counter-reset:step;display:grid;gap:10px}
+  ol.steps li{counter-increment:step;position:relative;padding:11px 14px 11px 46px;background:#FBFDFD;
+    border:1px solid var(--line);border-radius:10px;font-size:14.5px}
+  ol.steps li:before{content:counter(step);position:absolute;left:12px;top:10px;width:24px;height:24px;
+    background:var(--dk-teal);color:#fff;border-radius:7px;display:flex;align-items:center;justify-content:center;
+    font-size:12.5px;font-family:'Space Grotesk'}
+  ul.plain{list-style:none;display:grid;gap:8px}
+  ul.plain li{padding-left:18px;position:relative;font-size:14.5px}
+  ul.plain li:before{content:"";position:absolute;left:2px;top:10px;width:6px;height:6px;border-radius:2px;background:var(--dk-teal)}
+
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .opt{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#FBFDFD}
+  .opt h4{font-family:'Space Grotesk';font-weight:500;font-size:15.5px;color:var(--dk-night);margin-bottom:6px}
+  .opt ul.plain li{font-size:14px}
+
+  code{background:#EDF4F3;color:var(--dk-deep);padding:1px 6px;border-radius:5px;font-size:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .code-block{background:var(--dk-night-2);color:#8FF0E8;border-radius:11px;padding:15px 18px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.65;overflow-x:auto;margin-top:14px;white-space:pre}
+  .code-block .c{color:#6FA8A3}
+
+  .benefit{background:var(--dk-tint);border:1px solid #BFE6E3;border-radius:11px;padding:12px 16px;font-size:14.5px}
+  .benefit .lbl{color:var(--dk-deep);font-weight:600}
+  .note{margin-top:12px;background:#F6F8F8;border:1px solid var(--line);border-radius:11px;padding:11px 16px;font-size:13.5px;color:var(--muted)}
+
+  .tbl-wrap{overflow-x:auto}
+  table.cov{width:100%;border-collapse:collapse;font-size:14px}
+  table.cov th{text-align:left;font-weight:500;color:var(--muted);font-size:12.5px;text-transform:uppercase;letter-spacing:.05em;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:bottom}
+  table.cov td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+  table.cov tr:last-child td{border-bottom:none}
+  table.cmp th:first-child,table.cmp td:first-child{color:var(--muted);width:150px}
+  table.cmp th.rec{color:var(--dk-deep)}
+  table.cmp td.rec{background:#F3FBFA}
+  .pill{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;white-space:nowrap}
+  .pill.yes{background:var(--dk-tint);color:var(--dk-deep)}
+  .pill.cond{background:var(--warn-bg);color:var(--warn)}
+  .pill.no{background:var(--risk-bg);color:var(--risk)}
+
+  .refs{margin-top:16px}
+  .refs .t-label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px}
+  .refs a{display:inline-block;text-decoration:none;font-size:13px;color:var(--dk-deep);background:#F2F7F7;
+    border:1px solid var(--line);padding:6px 11px;border-radius:9px;margin:0 6px 6px 0;transition:.18s}
+  .refs a:hover{background:#fff;border-color:var(--dk-teal)}
+
+  /* ---------- RECOMMENDATION ---------- */
+  .reco{margin-top:24px;background:linear-gradient(135deg,var(--dk-deep),#00807A);color:#fff;border-radius:var(--radius);padding:24px 26px;box-shadow:var(--shadow)}
+  .reco h3{font-size:19px;color:#fff;margin-bottom:8px}
+  .reco p{color:#DDF3F1;font-size:15px}
+  .reco p + p{margin-top:8px}
+  .reco .qs{margin-top:14px;border-top:1px solid rgba(255,255,255,.2);padding-top:12px}
+  .reco .qs .t{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#A9E3DF;margin-bottom:6px}
+  .reco ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+  .reco li{font-size:14px;color:#EAF8F7;padding-left:14px;position:relative}
+  .reco li:before{content:"";position:absolute;left:0;top:9px;width:5px;height:5px;border-radius:2px;background:var(--dk-aqua)}
+
+  /* ---------- TO CONFIRM ---------- */
+  .reserves{background:var(--dk-night);color:#fff;padding:38px 0;margin-top:40px;border-radius:22px}
+  .reserves .wrap{max-width:920px}
+  .reserves h2{font-size:22px;color:#fff}
+  .reserves p.lead{color:#B6CCCA;margin-top:6px;font-size:15px;max-width:680px}
+  .reserves ul{list-style:none;margin-top:18px;display:grid;gap:9px}
+  .reserves li{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:12px 16px;font-size:14px;color:#D6E6E4}
+  .reserves li span{color:#fff}
+
+  /* ---------- FOOTER ---------- */
+  footer{padding:44px 0 56px;text-align:center}
+  .foot-cta{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:30px;max-width:620px;margin:0 auto}
+  .foot-logo{display:inline-flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-size:18px;color:var(--dk-night);margin-bottom:12px}
+  .foot-cta p{color:var(--muted);font-size:15px;max-width:460px;margin:0 auto}
+  .foot-cta .small{font-size:12.5px;color:#9AAEAC;margin-top:12px}
+
+  @media(max-width:760px){
+    .nav-brand span.full{display:none}
+    .nav-links .sep{display:none}
+    .tiles,.two,.reco ul{grid-template-columns:1fr}
+    .hero{padding:48px 0 80px}
+    .reserves{border-radius:0}
+    table.cov:not(.cmp) th:nth-child(3),table.cov:not(.cmp) td:nth-child(3){display:none}
+  }
+  @media print{
+    nav,.hero-cta,.toggle{display:none}
+    .panel{max-height:none!important}
+    .card{break-inside:avoid;box-shadow:none}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap nav-in">
+    <div class="nav-brand"><span class="nav-dot"></span><span class="full">Databricks · Deepki</span></div>
+    <div class="nav-links">
+      <a href="#data">Separate the data</a>
+      <a href="#access">Reach the data</a>
+      <a href="#compute">Compute</a>
+      <a href="#reco">Choosing</a>
+      <span class="sep"></span>
+      <a href="#how">How it works</a>
+      <a href="#automatic">Automatic?</a>
+      <a href="#coverage">Coverage</a>
+      <a href="#operate">Operating it</a>
+      <a href="#audit">Audit</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="prepared">Prepared for Deepki's product, platform and security leads</p>
+    <div class="eyebrow">Rights management · tenant isolation</div>
+    <h1>Each client sees only its own data</h1>
+    <p class="sub">The approaches to tenant isolation on Databricks, how to choose between them, and how Unity Catalog enforces them</p>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#data">Start with the approaches</a>
+      <button class="btn btn-ghost" id="expandAll">Expand all details</button>
+    </div>
+    <div class="intro-box">
+      <p>Deepki serves hundreds of clients. Bringing their data onto one platform for analytics and AI raises one question first: how do we keep each client's data separate? On Databricks the answer comes down to three decisions. Isolation is enforced by Unity Catalog in every case, never by a WHERE clause in application code.</p>
+    </div>
+  </div>
+</header>
+
+<div class="content-wrap">
+
+  <div class="overview">
+    <h3>Three decisions</h3>
+    <div class="tiles">
+      <a class="tile" href="#data"><div class="k">1 · Data</div><div class="q">Where do we separate clients?</div><div class="a">In a shared table, or in a schema per client</div></a>
+      <a class="tile" href="#access"><div class="k">2 · Access</div><div class="q">How does the client's identity reach the data?</div><div class="a">A tenant value in an embed token, or a service principal per client</div></a>
+      <a class="tile" href="#compute"><div class="k">3 · Compute</div><div class="q">Do clients share compute?</div><div class="a">Shared, or a warehouse per client with its own copy of the reports</div></a>
+    </div>
+  </div>
+
+  <!-- ===================== PART 1: APPROACHES ===================== -->
+  <div class="part"><span class="lbl">Part 1</span><h2>The approaches</h2></div>
+
+  <section class="block" id="data">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge alt">1</span>
+        <div><h3>Where to separate the data</h3><p class="tagline">Two approaches: a shared table or a schema per client</p></div>
+      </div>
+      <div class="card-text">
+        <div class="diagram">
+          <svg viewBox="0 0 960 250" role="img" aria-label="A shared table compared with a schema per client">
+            <!-- shared table -->
+            <rect x="16" y="14" width="452" height="222" rx="14" fill="#fff" stroke="#E3EBEA"/>
+            <text x="38" y="44" font-size="15.5" fill="#0E2E2C">Shared table</text>
+            <text x="38" y="62" font-size="11.5" fill="#6B7280">every client's rows in one table, with the client column tagged</text>
+            <rect x="92" y="80" width="300" height="104" rx="6" fill="#fff" stroke="#C9D8D6"/>
+            <rect x="92" y="80" width="300" height="18" rx="6" fill="#E3EBEA"/>
+            <text x="104" y="93" font-size="10" fill="#6B7280">client_id · asset · indicator · period</text>
+            <rect x="93" y="100" width="298" height="16" fill="#00A19A" opacity=".16"/><rect x="100" y="104" width="8" height="8" rx="2" fill="#00A19A"/><text x="116" y="112" font-size="10" fill="#3B3D3E">Client 1</text>
+            <rect x="93" y="116" width="298" height="16" fill="#1FDFD5" opacity=".18"/><rect x="100" y="120" width="8" height="8" rx="2" fill="#1FDFD5"/><text x="116" y="128" font-size="10" fill="#3B3D3E">Client 2</text>
+            <rect x="93" y="132" width="298" height="16" fill="#00A19A" opacity=".16"/><rect x="100" y="136" width="8" height="8" rx="2" fill="#00A19A"/><text x="116" y="144" font-size="10" fill="#3B3D3E">Client 1</text>
+            <rect x="93" y="148" width="298" height="16" fill="#00615C" opacity=".14"/><rect x="100" y="152" width="8" height="8" rx="2" fill="#00615C"/><text x="116" y="160" font-size="10" fill="#3B3D3E">Client 3</text>
+            <rect x="93" y="164" width="298" height="18" fill="#1FDFD5" opacity=".18"/><rect x="100" y="169" width="8" height="8" rx="2" fill="#1FDFD5"/><text x="116" y="177" font-size="10" fill="#3B3D3E">Client 2</text>
+            <text x="242" y="212" font-size="12" fill="#3B3D3E" text-anchor="middle">Isolated by an ABAC row-filter policy</text>
+            <!-- schema per client -->
+            <rect x="492" y="14" width="452" height="222" rx="14" fill="#fff" stroke="#E3EBEA"/>
+            <text x="514" y="44" font-size="15.5" fill="#0E2E2C">Schema per client</text>
+            <text x="514" y="62" font-size="11.5" fill="#6B7280">the same tables, repeated in one schema per client</text>
+            <rect x="524" y="76" width="388" height="112" rx="8" fill="none" stroke="#C9D8D6"/>
+            <text x="536" y="92" font-size="10" fill="#6B7280">catalog</text>
+            <rect x="540" y="100" width="104" height="78" rx="6" fill="none" stroke="#00A19A" stroke-dasharray="4 3"/>
+            <text x="550" y="114" font-size="10" fill="#00615C">client_1</text>
+            <rect x="550" y="122" width="84" height="20" rx="3" fill="#00A19A" opacity=".7"/><rect x="550" y="148" width="84" height="20" rx="3" fill="#00A19A" opacity=".4"/>
+            <rect x="660" y="100" width="104" height="78" rx="6" fill="none" stroke="#1FDFD5" stroke-dasharray="4 3"/>
+            <text x="670" y="114" font-size="10" fill="#00615C">client_2</text>
+            <rect x="670" y="122" width="84" height="20" rx="3" fill="#1FDFD5" opacity=".8"/><rect x="670" y="148" width="84" height="20" rx="3" fill="#1FDFD5" opacity=".45"/>
+            <rect x="780" y="100" width="118" height="78" rx="6" fill="none" stroke="#C9D8D6" stroke-dasharray="4 3"/>
+            <text x="839" y="144" font-size="11" fill="#6B7280" text-anchor="middle">… × N</text>
+            <text x="718" y="212" font-size="12" fill="#3B3D3E" text-anchor="middle">Isolated by grants per schema</text>
+          </svg>
+        </div>
+        <div class="tbl-wrap">
+          <table class="cov cmp">
+            <tr><th></th><th>Shared table</th><th>Schema per client</th></tr>
+            <tr><td>Isolated by</td><td>An ABAC row-filter policy on the tagged client column</td><td>USE SCHEMA and SELECT grants on the client's schema</td></tr>
+            <tr><td>Dashboards, Genie</td><td>One set, shared by every client</td><td>One copy per client, deployed from a template</td></tr>
+            <tr><td>Compute</td><td>Shared warehouse</td><td>A warehouse per client</td></tr>
+            <tr><td>Scales to hundreds of clients</td><td>Yes: 100 policies per schema; one policy covers every table</td><td>Yes: 10,000 schemas per catalog; 1,000 warehouses per workspace</td></tr>
+            <tr><td>Adding a client</td><td>Add an entitlement row and a service principal</td><td>Create the schema, warehouse and service principal, then deploy the template with Asset Bundles or Terraform</td></tr>
+          </table>
+        </div>
+        <div class="note">Two other levels are possible. A table per client sits inside one schema, but the number of tables multiplies with the number of clients (10,000 tables per schema). A catalog per client gives physical separation and can be bound to specific workspaces (1,000 catalogs per metastore, which can be raised). Both run like a schema per client: grants per object and a templated copy of the reports per client.</div>
+        <div class="note">Why not one dashboard that switches schema through a parameter? Viewers can change dashboard parameters, and the values appear in the URL. The Databricks docs advise against table or catalog parameters, so a parameter is not a security boundary. A schema per client therefore means a templated copy of the reports per client.</div>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/resources/limits" target="_blank" rel="noopener">Resource limits</a>
+          <a href="https://docs.databricks.com/aws/en/dashboards/parameters" target="_blank" rel="noopener">Dashboard parameters</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/best-practices" target="_blank" rel="noopener">Unity Catalog best practices</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/access-control/workspace-catalog-binding" target="_blank" rel="noopener">Workspace–catalog binding</a>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <section class="block" id="access">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge alt">2</span>
+        <div><h3>How the client's identity reaches the data</h3><p class="tagline">Deepki's product signs the user in, and Databricks enforces the client boundary</p></div>
+      </div>
+      <div class="card-text">
+        <div class="diagram">
+          <svg viewBox="0 0 960 270" role="img" aria-label="Request path from a Deepki client user to the governed data">
+            <defs>
+              <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#00A19A"/></marker>
+            </defs>
+            <!-- nodes -->
+            <rect x="16" y="95" width="160" height="78" rx="12" fill="#fff" stroke="#C9D8D6"/>
+            <text x="96" y="127" font-size="14" fill="#0E2E2C" text-anchor="middle">Client user</text>
+            <text x="96" y="147" font-size="11.5" fill="#6B7280" text-anchor="middle">in the Deepki product</text>
+
+            <rect x="216" y="95" width="176" height="78" rx="12" fill="#fff" stroke="#C9D8D6"/>
+            <text x="304" y="124" font-size="14" fill="#0E2E2C" text-anchor="middle">Deepki backend</text>
+            <text x="304" y="143" font-size="11.5" fill="#6B7280" text-anchor="middle">SSO, then looks up</text>
+            <text x="304" y="158" font-size="11.5" fill="#6B7280" text-anchor="middle">the user's client</text>
+
+            <rect x="432" y="24" width="236" height="82" rx="12" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="550" y="52" font-size="14" fill="#0E2E2C" text-anchor="middle">Embedded AI/BI dashboard</text>
+            <text x="550" y="72" font-size="11.5" fill="#00615C" text-anchor="middle">short-lived token carrying the</text>
+            <text x="550" y="88" font-size="11.5" fill="#00615C" text-anchor="middle">client value (__aibi_external_value)</text>
+
+            <rect x="432" y="162" width="236" height="82" rx="12" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="550" y="190" font-size="14" fill="#0E2E2C" text-anchor="middle">Genie / SQL APIs</text>
+            <text x="550" y="210" font-size="11.5" fill="#00615C" text-anchor="middle">called as the client's</text>
+            <text x="550" y="226" font-size="11.5" fill="#00615C" text-anchor="middle">service principal</text>
+
+            <rect x="708" y="70" width="236" height="96" rx="12" fill="#0E2E2C"/>
+            <text x="826" y="102" font-size="14.5" fill="#fff" text-anchor="middle">Unity Catalog</text>
+            <text x="826" y="123" font-size="11.5" fill="#BFE6E3" text-anchor="middle">governed tag · ABAC policy</text>
+            <text x="826" y="140" font-size="11.5" fill="#BFE6E3" text-anchor="middle">grants · audit</text>
+
+            <rect x="708" y="190" width="236" height="54" rx="12" fill="#fff" stroke="#C9D8D6"/>
+            <text x="826" y="214" font-size="13" fill="#0E2E2C" text-anchor="middle">Gold tables</text>
+            <text x="826" y="232" font-size="11.5" fill="#6B7280" text-anchor="middle">only that client's rows return</text>
+
+            <!-- arrows -->
+            <line x1="176" y1="134" x2="212" y2="134" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+            <path d="M392,122 C412,122 410,65 428,65" fill="none" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+            <path d="M392,146 C412,146 410,203 428,203" fill="none" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+            <path d="M668,65 C690,65 686,104 704,104" fill="none" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+            <path d="M668,203 C690,203 686,134 704,134" fill="none" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+            <line x1="826" y1="166" x2="826" y2="186" stroke="#00A19A" stroke-width="2" marker-end="url(#arr2)"/>
+          </svg>
+        </div>
+        <p>Deepki's clients aren't Databricks users, and Databricks Apps can't be public, so client users stay in Deepki's own product. The backend carries their identity to Databricks in one of two ways:</p>
+        <div class="two" style="margin-top:12px">
+          <div class="opt"><h4>Dashboards: a tenant value in the token</h4><ul class="plain"><li>For each viewer, Deepki's server mints a scoped token with its service principal. The client value is encoded in the token, so the viewer can't change it.</li><li>The dataset filters on <code>__aibi_external_value</code>. On a shared table, this lets one dashboard serve every client.</li></ul></div>
+          <div class="opt"><h4>Genie and agents: a service principal per client</h4><ul class="plain"><li>The backend calls the Genie Conversation API as that client's service principal.</li><li>The ABAC policy (shared table) or the schema grants (schema per client) limit what that identity sees. The PoC showed the policy route.</li></ul></div>
+        </div>
+        <div class="note">Neither path relies on anything the end user can change. Service principals per client count towards the account limit of 10,000 users and service principals (50,000 for accounts created on or after 17 Nov 2025).</div>
+        <div class="note">Where the dashboard filter is enforced: with the token, the client split comes from the <code>WHERE</code> clause in each dataset, not from Unity Catalog. Under shared data permissions, data is read with the publisher's credentials; under individual permissions, the service principal's grants apply. Either way, every dataset must filter on <code>__aibi_external_value</code>, so reviewing dashboard SQL is part of the control. The Genie path, by contrast, is enforced by Unity Catalog for the client's identity and fails closed.</div>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/dashboards/share/embedding/external-embed" target="_blank" rel="noopener">Embedding for external users</a>
+          <a href="https://docs.databricks.com/aws/en/genie/conversation-api" target="_blank" rel="noopener">Genie Conversation API</a>
+          <a href="https://docs.databricks.com/aws/en/dev-tools/databricks-apps/auth" target="_blank" rel="noopener">Databricks Apps authorisation</a>
+          <a href="https://github.com/databricks-solutions/aibi-dashboards-external-embedding" target="_blank" rel="noopener">Sample code: external embedding</a>
+        </div>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> The dashboard token in detail</button>
+      <div class="panel"><div class="panel-in">
+        <ol class="steps">
+          <li>The client user signs in to the Deepki product, and the front end asks Deepki's server for a dashboard token.</li>
+          <li>The server uses its service principal's secret to obtain an OAuth token. This token is broadly scoped (it "can call all dashboard APIs"), so it never leaves the server.</li>
+          <li>The server calls the dashboard's <code>tokeninfo</code> endpoint with <code>external_viewer_id</code> and <code>external_value</code>, then exchanges the result for a tightly scoped token that encodes them.</li>
+          <li>Only the scoped token reaches the browser, where the embedding library renders the dashboard. Each dataset filters on <code>__aibi_external_value</code>.</li>
+        </ol>
+        <ul class="plain" style="margin-top:14px">
+          <li><code>external_viewer_id</code> goes to the dashboard audit logs, should be unique per user, and must not contain personal data. <code>external_value</code> is used in queries and may. Together they must not exceed 1 KB.</li>
+          <li>Ask Genie isn't available in dashboards embedded for external users. Genie goes through the Conversation API instead.</li>
+          <li>Viewers can download data (CSV, TSV, Excel) by default. A workspace admin can turn this off.</li>
+          <li>External embedding allows 20 dashboard loads per second.</li>
+        </ul>
+        <pre class="code-block"><span class="c">-- every dataset in the client dashboard carries the filter</span>
+SELECT asset_id, indicator, value
+FROM main.analytics.gold_kpis
+WHERE client_id = __aibi_external_value;</pre>
+      </div></div>
+    </article>
+  </section>
+
+  <section class="block" id="compute">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge alt">3</span>
+        <div><h3>Compute follows the reports</h3><p class="tagline">A dashboard or Genie space runs on one warehouse, so per-client compute means per-client copies of the reports</p></div>
+      </div>
+      <div class="card-text">
+        <div class="diagram">
+          <svg viewBox="0 0 960 330" role="img" aria-label="Shared table versus schema per client: assets and compute">
+            <defs>
+              <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#00A19A"/></marker>
+            </defs>
+            <!-- shared -->
+            <rect x="16" y="14" width="452" height="302" rx="14" fill="#fff" stroke="#E3EBEA"/>
+            <text x="38" y="44" font-size="15.5" fill="#0E2E2C">Shared table</text>
+            <text x="38" y="62" font-size="11.5" fill="#6B7280">one set of reports</text>
+            <rect x="48" y="80" width="180" height="46" rx="10" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="138" y="108" font-size="12.5" fill="#0E2E2C" text-anchor="middle">1 dashboard</text>
+            <rect x="256" y="80" width="180" height="46" rx="10" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="346" y="108" font-size="12.5" fill="#0E2E2C" text-anchor="middle">1 Genie space</text>
+            <rect x="48" y="158" width="388" height="46" rx="10" fill="#fff" stroke="#C9D8D6"/>
+            <text x="242" y="186" font-size="12.5" fill="#0E2E2C" text-anchor="middle">1 shared SQL warehouse</text>
+            <rect x="48" y="236" width="388" height="46" rx="10" fill="#0E2E2C"/>
+            <text x="242" y="257" font-size="12.5" fill="#fff" text-anchor="middle">Shared gold tables</text>
+            <text x="242" y="273" font-size="11" fill="#BFE6E3" text-anchor="middle">ABAC row filter per client</text>
+            <line x1="138" y1="126" x2="138" y2="154" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <line x1="346" y1="126" x2="346" y2="154" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <line x1="242" y1="204" x2="242" y2="232" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <text x="242" y="304" font-size="11.5" fill="#6B7280" text-anchor="middle">Clients share compute, so a heavy client can slow the rest</text>
+            <!-- templated -->
+            <rect x="492" y="14" width="452" height="302" rx="14" fill="#fff" stroke="#E3EBEA"/>
+            <text x="514" y="44" font-size="15.5" fill="#0E2E2C">Schema per client</text>
+            <text x="514" y="62" font-size="11.5" fill="#6B7280">templated reports</text>
+            <rect x="524" y="80" width="388" height="46" rx="10" fill="#fff" stroke="#00A19A" stroke-dasharray="5 4"/>
+            <text x="718" y="101" font-size="12.5" fill="#0E2E2C" text-anchor="middle">One template: dashboard + Genie definition</text>
+            <text x="718" y="117" font-size="11" fill="#6B7280" text-anchor="middle">deployed per client by the onboarding job</text>
+            <rect x="524" y="158" width="118" height="46" rx="10" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="583" y="178" font-size="11.5" fill="#0E2E2C" text-anchor="middle">Client 1</text>
+            <text x="583" y="194" font-size="10.5" fill="#00615C" text-anchor="middle">dashboard · Genie</text>
+            <rect x="659" y="158" width="118" height="46" rx="10" fill="#E6F7F6" stroke="#00A19A"/>
+            <text x="718" y="178" font-size="11.5" fill="#0E2E2C" text-anchor="middle">Client 2</text>
+            <text x="718" y="194" font-size="10.5" fill="#00615C" text-anchor="middle">dashboard · Genie</text>
+            <rect x="794" y="158" width="118" height="46" rx="10" fill="#F6F8F8" stroke="#C9D8D6" stroke-dasharray="4 3"/>
+            <text x="853" y="186" font-size="11.5" fill="#6B7280" text-anchor="middle">… × N</text>
+            <rect x="524" y="236" width="118" height="46" rx="10" fill="#0E2E2C"/><rect x="524" y="236" width="118" height="6" rx="3" fill="#00A19A"/>
+            <text x="583" y="257" font-size="11" fill="#fff" text-anchor="middle">own warehouse</text>
+            <text x="583" y="272" font-size="10.5" fill="#BFE6E3" text-anchor="middle">own schema</text>
+            <rect x="659" y="236" width="118" height="46" rx="10" fill="#0E2E2C"/><rect x="659" y="236" width="118" height="6" rx="3" fill="#1FDFD5"/>
+            <text x="718" y="257" font-size="11" fill="#fff" text-anchor="middle">own warehouse</text>
+            <text x="718" y="272" font-size="10.5" fill="#BFE6E3" text-anchor="middle">own schema</text>
+            <rect x="794" y="236" width="118" height="46" rx="10" fill="#F6F8F8" stroke="#C9D8D6" stroke-dasharray="4 3"/>
+            <text x="853" y="263" font-size="11" fill="#6B7280" text-anchor="middle">…</text>
+            <path d="M640,126 C640,140 583,140 583,154" fill="none" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <line x1="718" y1="126" x2="718" y2="154" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <path d="M796,126 C796,140 853,140 853,154" fill="none" stroke="#C9D8D6" stroke-width="2" marker-end="url(#arr3)"/>
+            <line x1="583" y1="204" x2="583" y2="232" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <line x1="718" y1="204" x2="718" y2="232" stroke="#00A19A" stroke-width="2" marker-end="url(#arr3)"/>
+            <text x="718" y="304" font-size="11.5" fill="#6B7280" text-anchor="middle">Each client is isolated end to end, with one copy per client to deploy and run</text>
+          </svg>
+        </div>
+        <div class="two">
+          <div class="opt"><h4>Shared table</h4><ul class="plain"><li>One dashboard, one Genie space and one definition of every KPI. A change is made once.</li><li>Cheapest to run. The risk is a noisy neighbour, managed with autoscaling and query timeouts.</li><li>Usage per client is attributable through per-client service principals in <code>system.query.history</code>. There's no clean bill per client.</li></ul></div>
+          <div class="opt"><h4>Schema per client</h4><ul class="plain"><li>Each client has its own dashboard, Genie space, warehouse and schema, so there's no noisy neighbour.</li><li>Billing is clean per client (<code>system.billing.usage</code> by warehouse), and separation doesn't depend on row filters.</li><li>Build the reports once, then roll the same assets out at each client's onboarding with Databricks Asset Bundles or Terraform. Every change goes into the template and is redeployed to every client.</li></ul></div>
+        </div>
+        <div class="note">Limits: a workspace holds at most 1,000 SQL warehouses (a fixed limit). Beyond that, clients are spread across several workspaces. Serverless warehouses stop when idle, so a quiet client's warehouse costs nothing while it's stopped.</div>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Build once, roll out per client: Asset Bundles or Terraform</button>
+      <div class="panel"><div class="panel-in">
+        <pre class="code-block"><span class="c"># one template; the onboarding job deploys it for each new client</span>
+resources:
+  dashboards:
+    portfolio:
+      display_name: "Portfolio · ${var.client}"
+      file_path: ../src/portfolio.lvdash.json
+      warehouse_id: ${var.client_warehouse_id}
+      dataset_catalog: main
+      dataset_schema: ${var.client_schema}      <span class="c"># points every dataset at the client's schema</span>
+  genie_spaces:
+    assistant:
+      title: "Assistant · ${var.client}"
+      file_path: ../src/assistant.geniespace.json
+      warehouse_id: ${var.client_warehouse_id}</pre>
+        <div class="note">Dashboards take a default catalog and schema directly. A Genie definition names its tables, so the onboarding job writes the client's schema into the JSON before deploying. Genie spaces in bundles need Databricks CLI 1.3.0 or later. With Terraform, the equivalents are <code>databricks_dashboard</code> and <code>databricks_genie_agent</code>; the Genie resource is in Private Preview.</div>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/dev-tools/bundles/resources" target="_blank" rel="noopener">Bundle resources: dashboards, Genie spaces</a>
+          <a href="https://docs.databricks.com/aws/en/resources/limits" target="_blank" rel="noopener">Resource limits</a>
+          <a href="https://registry.terraform.io/providers/databricks/databricks/latest/docs/resources/dashboard" target="_blank" rel="noopener">Terraform: databricks_dashboard</a>
+        </div>
+      </div></div>
+    </article>
+  </section>
+
+  <section class="block" id="reco">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge alt">4</span>
+        <div><h3>Choosing between the two approaches</h3><p class="tagline">Both are sound. Five drivers decide which fits.</p></div>
+      </div>
+      <div class="card-text">
+        <div class="tbl-wrap">
+          <table class="cov cmp">
+            <tr><th>Driver</th><th>Points to a shared table</th><th>Points to a schema per client</th></tr>
+            <tr><td>Usage across clients</td><td>Fairly even</td><td>Skewed: a few heavy clients</td></tr>
+            <tr><td>Billing</td><td>Platform cost absorbed by Deepki</td><td>Charged back per client</td></tr>
+            <tr><td>Contracts</td><td>Logical separation is enough</td><td>Physical or compute separation required</td></tr>
+            <tr><td>Time to launch</td><td>Fastest: one set of assets</td><td>Onboarding automation comes first</td></tr>
+            <tr><td>Change management</td><td>Edit once</td><td>Edit the template, then redeploy to every client</td></tr>
+          </table>
+        </div>
+      </div>
+    </article>
+  </section>
+
+  <div class="reco">
+    <h3>Common to both</h3>
+    <p>Keep reports identical across clients. Per-client customisation would bring back one version of every report and data model per client, with either approach.</p>
+    <p>The two approaches can coexist on the same platform and governance, so a client can move from one to the other when its usage, billing or contract changes.</p>
+    <div class="qs">
+      <div class="t">To settle together</div>
+      <ul>
+        <li>How are clients onboarded today?</li>
+        <li>How is client usage tracked and billed?</li>
+        <li>How uneven is usage across clients?</li>
+        <li>Does any contract require physical separation?</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ===================== PART 2: DETAIL ===================== -->
+  <div class="part"><span class="lbl">Part 2</span><h2>Rights management in detail</h2></div>
+  <p class="part-lead">How tags and ABAC policies isolate clients in a shared table, as verified in the PoC. With a schema per client, grants per schema do the same job; identities, the operating rules and audit apply unchanged.</p>
+
+  <section class="block">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">PoC</span>
+        <div><h3>Same query, three identities</h3><p class="tagline">Verified in the PoC</p></div>
+      </div>
+      <div class="card-text">
+        <div class="tiles">
+          <div class="tile"><div class="n">All rows</div><div class="who">Internal analyst: entitled to all clients</div></div>
+          <div class="tile"><div class="n">Client A rows</div><div class="who">Client user: entitled to Client A only</div></div>
+          <div class="tile"><div class="n">0 rows</div><div class="who">New identity: no entitlement yet</div></div>
+        </div>
+        <p class="caption">Nothing changes in the query or the application. Only the identity differs.</p>
+      </div>
+    </article>
+  </section>
+
+  <!-- 01 -->
+  <section class="block" id="how">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">01</span>
+        <div><h3>How it works</h3><p class="tagline">Four building blocks, with no isolation logic in the application</p></div>
+      </div>
+      <div class="card-text">
+        <ol class="steps">
+          <li>Identity. Every user, app and agent authenticates as a user or a service principal. Example: internal analysts, client users, and a platform admin with no client access.</li>
+          <li>A governed tag. An account-level tag marks the tenant column, and only holders of the ASSIGN permission can set it. Example: <code>tenant_isolation_key = 'true'</code> on <code>client_id</code>.</li>
+          <li>Entitlements. A table maps each principal to its client or clients, or to <code>*</code> for all. Example: <code>client_grants</code>.</li>
+          <li>An ABAC policy. A single row-filter policy on the schema filters every tagged column, for every principal it targets. Example: <code>client_isolation</code>.</li>
+        </ol>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> The policy in SQL</button>
+      <div class="panel"><div class="panel-in">
+        <pre class="code-block"><span class="c">-- the filter function: is the caller entitled to this row's client?</span>
+CREATE FUNCTION analytics.rls_client_filter(col_client STRING) RETURNS BOOLEAN
+RETURN EXISTS (SELECT 1 FROM analytics.client_grants g
+               WHERE g.principal = current_user()
+                 AND (g.client_id = col_client OR g.client_id = '*'));
+
+<span class="c">-- one policy for the whole schema, current and future tables</span>
+CREATE POLICY client_isolation ON SCHEMA analytics
+ROW FILTER analytics.rls_client_filter
+TO `account users` EXCEPT `pipeline-owners`
+FOR TABLES
+MATCH COLUMNS has_tag_value('tenant_isolation_key', 'true') AS tenant
+USING COLUMNS (tenant);</pre>
+        <div class="note">The <code>EXCEPT</code> clause is our recommendation for production (see 04 below). Keep the entitlements table small enough to broadcast, so the filter stays fast on large tables.</div>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policies" target="_blank" rel="noopener">ABAC policies</a>
+          <a href="https://docs.databricks.com/aws/en/admin/governed-tags/" target="_blank" rel="noopener">Governed tags</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/performance" target="_blank" rel="noopener">ABAC performance</a>
+        </div>
+      </div></div>
+    </article>
+  </section>
+
+  <!-- 02 -->
+  <section class="block" id="automatic">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">02</span>
+        <div><h3>Is it automatic?</h3><p class="tagline">The policy is; the tag is not</p></div>
+      </div>
+      <div class="card-text">
+        <p>A policy applies by itself to every current and future table, materialized view and streaming table in its scope that carries the tag. No new grant or code is needed. The documentation says policies "act like future grants".</p>
+        <p>Column tags are not inherited, so each new table's tenant column must be tagged. Until it is, the table has no row filter.</p>
+        <div class="benefit"><span class="lbl">Recommendation:</span> tag the column in the pipeline bundle at deploy time, and run a nightly check that fails if any <code>client_id</code> column in the schema lacks the tag.</div>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Three ways to tag</button>
+      <div class="panel"><div class="panel-in">
+        <ul class="plain">
+          <li>In the deployment (recommended): an <code>ALTER … SET TAGS</code> step in the bundle, so tagging is reviewed and versioned with the code.</li>
+          <li>Data Classification (GA): scans and tags sensitive columns, with new tables "typically scanned within 24 hours". Useful as a safety net, but too slow to be the primary control.</li>
+          <li>Tag automation (Beta): rule-based tagging. Not recommended as the control while it's in Beta.</li>
+        </ul>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/core-concepts" target="_blank" rel="noopener">ABAC core concepts</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/data-classification" target="_blank" rel="noopener">Data Classification</a>
+        </div>
+      </div></div>
+    </article>
+  </section>
+
+  <!-- 03 -->
+  <section class="block" id="coverage">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">03</span>
+        <div><h3>Where isolation holds</h3><p class="tagline">The policy sits on the data, so every consumer inherits it, with a few exceptions to design around</p></div>
+      </div>
+      <div class="card-text">
+        <table class="cov">
+          <tr><th>Surface</th><th>Isolated</th><th>Condition</th></tr>
+          <tr><td>SQL warehouses, notebooks, jobs</td><td><span class="pill yes">Yes</span></td><td>Serverless, or standard compute on DBR 16.4+</td></tr>
+          <tr><td>Dedicated compute</td><td><span class="pill yes">Yes</span></td><td>DBR 16.4+. Filtering runs on serverless, so serverless must be enabled</td></tr>
+          <tr><td>Older runtimes</td><td><span class="pill yes">Blocked</span></td><td>They can't read ABAC-secured tables at all</td></tr>
+          <tr><td>Genie</td><td><span class="pill yes">Yes</span></td><td>Enforced per user or service principal, regardless of how the space is shared</td></tr>
+          <tr><td>Metric views</td><td><span class="pill yes">Yes</span></td><td>Inherited from the source table, as verified in the PoC</td></tr>
+          <tr><td>External engines (Iceberg REST)</td><td><span class="pill yes">Yes</span></td><td>Cross-engine ABAC, GA October 2026</td></tr>
+          <tr><td>AI/BI dashboards</td><td><span class="pill cond">By design</span></td><td>For Deepki staff, choose "Individual data permission", because the default shared permission runs queries as the publisher. For clients, external embedding: every dataset must filter on the token's client value, because that filter sits in the dashboard SQL rather than in Unity Catalog</td></tr>
+          <tr><td>Databricks Apps</td><td><span class="pill cond">By design</span></td><td>For Deepki staff, use on-behalf-of-user authorisation. Apps can't be public, so clients reach the data through Deepki's product</td></tr>
+          <tr><td>Delta Sharing</td><td><span class="pill no">No</span></td><td>The share owner must be excluded from the policy, so recipients get unfiltered data. Share per-client objects instead</td></tr>
+          <tr><td>Vector Search indexes, clones</td><td><span class="pill no">No</span></td><td>Indexes sync all rows and clones aren't supported. Build one index per client</td></tr>
+        </table>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> References</button>
+      <div class="panel"><div class="panel-in">
+        <div class="refs">
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/requirements" target="_blank" rel="noopener">ABAC requirements and limitations</a>
+          <a href="https://docs.databricks.com/aws/en/genie-agents/set-up" target="_blank" rel="noopener">Genie Agents set-up</a>
+          <a href="https://docs.databricks.com/aws/en/dashboards/share/" target="_blank" rel="noopener">Share a dashboard</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/opensharing" target="_blank" rel="noopener">ABAC and Delta Sharing</a>
+          <a href="https://docs.databricks.com/aws/en/data-governance/unity-catalog/abac/policy-evaluation" target="_blank" rel="noopener">Policy evaluation</a>
+        </div>
+      </div></div>
+    </article>
+  </section>
+
+  <!-- 04 -->
+  <section class="block" id="operate">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">04</span>
+        <div><h3>Operating it</h3><p class="tagline">It fails closed by design, and five rules keep it that way</p></div>
+      </div>
+      <div class="card-text">
+        <p>When something is wrong, the query fails; data doesn't leak. Two conflicting row filters on one table block the query (<code>UC_ABAC_MULTIPLE_ROW_FILTERS</code>). Runtimes that can't enforce ABAC can't read protected tables. A new identity with no entitlement sees zero rows.</p>
+        <ol class="steps" style="margin-top:14px">
+          <li>Treat tagging as the security boundary. Restrict ASSIGN on the governed tag to the platform team, and audit every tag change.</li>
+          <li>Exclude pipeline identities. Materialized views and streaming tables refresh as their owner, so put those owners in EXCEPT. Otherwise the stored data is already filtered.</li>
+          <li>Target groups, not individuals. A policy allows at most 20 principals across TO and EXCEPT.</li>
+          <li>Change views with <code>ALTER VIEW</code>. <code>CREATE OR REPLACE VIEW</code> clears tags and policies.</li>
+          <li>Protect the entitlements table. Leave it untagged, and make it writable only by the platform team.</li>
+        </ol>
+      </div>
+    </article>
+  </section>
+
+  <!-- 05 -->
+  <section class="block" id="audit">
+    <article class="card">
+      <div class="card-head">
+        <span class="num-badge">05</span>
+        <div><h3>Audit</h3><p class="tagline">Who changed a rule, who read which table, and when</p></div>
+      </div>
+      <div class="card-text">
+        <p><code>system.access.audit</code> (service <code>unityCatalog</code>) records three kinds of event: policy changes (<code>createPolicy</code>, <code>updatePolicy</code>, <code>deletePolicy</code>), tag assignments, and table reads (<code>generateTemporaryTableCredential</code>). A platform-wide usage view can be built on these events.</p>
+      </div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Example query</button>
+      <div class="panel"><div class="panel-in">
+        <pre class="code-block"><span class="c">-- every policy change in the last 30 days</span>
+SELECT event_time, user_identity.email, action_name, request_params
+FROM system.access.audit
+WHERE service_name = 'unityCatalog'
+  AND action_name IN ('createPolicy', 'updatePolicy', 'deletePolicy')
+  AND event_date &gt;= current_date() - INTERVAL 30 DAYS
+ORDER BY event_time DESC;</pre>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://docs.databricks.com/aws/en/admin/account-settings/audit-logs" target="_blank" rel="noopener">Audit log reference</a>
+        </div>
+      </div></div>
+    </article>
+  </section>
+
+</div>
+
+<div class="content-wrap">
+  <div class="reserves">
+    <div class="wrap">
+      <h2>To confirm, and preview features</h2>
+      <p class="lead">In the interest of transparency, these points rest on the PoC rather than the documentation, or depend on features not yet GA.</p>
+      <ul>
+        <li><span>Embedding dashboards for external users:</span> confirm its release status with Databricks before committing the client portal to it.</li>
+        <li><span>SQL warehouses</span> aren't named on the ABAC requirements page. The PoC ran on a serverless SQL warehouse.</li>
+        <li><span>Whether tags survive a pipeline refresh</span> isn't documented. It held in the PoC.</li>
+        <li><span>Tag automation and tag propagation</span> are in Beta, and propagation doesn't support materialized views or streaming tables.</li>
+        <li><span>Metastore-level policies and policies on views</span> are in Beta.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="foot-cta">
+    <div class="foot-logo"><span class="nav-dot"></span> Databricks · Deepki</div>
+    <p>Questions on any of these points? The Databricks team can walk through them on your own data.</p>
+    <p class="small">For information. Links point to the official Databricks documentation (AWS variant), as of December 2026.</p>
+  </div>
+</footer>
+
+<script>
+  function setPanel(btn, open){
+    var panel = btn.nextElementSibling;
+    btn.setAttribute('aria-expanded', String(open));
+    panel.style.maxHeight = open ? panel.scrollHeight + 40 + 'px' : null;
+  }
+  document.querySelectorAll('.toggle').forEach(function(btn){
+    btn.addEventListener('click', function(){ setPanel(btn, btn.getAttribute('aria-expanded') !== 'true'); });
+  });
+  var allOpen = false;
+  document.getElementById('expandAll').addEventListener('click', function(){
+    allOpen = !allOpen;
+    document.querySelectorAll('.toggle').forEach(function(btn){ setPanel(btn, allOpen); });
+    this.textContent = allOpen ? 'Collapse all details' : 'Expand all details';
+  });
+</script>
+
+</body>
+</html>
