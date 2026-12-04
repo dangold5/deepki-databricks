@@ -222,7 +222,7 @@
       <a href="#reco">Choosing</a>
       <span class="sep"></span>
       <a href="#how">How it works</a>
-      <a href="#automatic">Automatic?</a>
+      <a href="#automatic">Automatic? Deploying</a>
       <a href="#coverage">Coverage</a>
       <a href="#operate">Operating it</a>
       <a href="#audit">Audit</a>
@@ -605,19 +605,82 @@ USING COLUMNS (tenant);</pre>
     <article class="card">
       <div class="card-head">
         <span class="num-badge">02</span>
-        <div><h3>Is it automatic?</h3><p class="tagline">The policy is; the tag is not</p></div>
+        <div><h3>Is it automatic, and how is it deployed?</h3><p class="tagline">The policy applies itself; tags are deployed as code</p></div>
       </div>
       <div class="card-text">
         <p>A policy applies by itself to every current and future table, materialized view and streaming table in its scope that carries the tag. No new grant or code is needed. The documentation says policies "act like future grants".</p>
-        <p>Column tags are not inherited, so each new table's tenant column must be tagged. Until it is, the table has no row filter.</p>
-        <div class="benefit"><span class="lbl">Recommendation:</span> tag the column in the pipeline bundle at deploy time, and run a nightly check that fails if any <code>client_id</code> column in the schema lacks the tag.</div>
+        <p>Column tags are not inherited, so each new table's client column must be tagged. Until it is, the table has no row filter.</p>
+        <p>In production, nobody tags in the UI. The governed tag, the column tags and the policy are code, deployed by CI alongside the tables they protect:</p>
+        <table class="cov" style="margin-top:12px">
+          <tr><th>What</th><th>Terraform</th><th>Asset Bundles</th></tr>
+          <tr><td>The governed tag (its key and allowed values)</td><td><code>databricks_tag_policy</code></td><td>No bundle resource; use Terraform or the API</td></tr>
+          <tr><td>The tag on each table's client column</td><td><code>databricks_entity_tag_assignment</code></td><td>A SQL task: <code>ALTER … ALTER COLUMN … SET TAGS</code></td></tr>
+          <tr><td>The ABAC row-filter policy</td><td><code>databricks_policy_info</code></td><td>A SQL task: <code>CREATE POLICY …</code></td></tr>
+        </table>
+        <ol class="steps" style="margin-top:14px">
+          <li>A deployment service principal applies them, not people. It holds ASSIGN on the governed tag, APPLY TAG on the tables, MANAGE on the schema and EXECUTE on the filter function. No one else gets ASSIGN.</li>
+          <li>Order matters: the tag definition, then the filter function and policy, then the tables, then the column tags. A tag can only be set on a column that exists, so for tables built by a pipeline the tagging step runs after the pipeline's update.</li>
+          <li>A check catches gaps: a CI or nightly job fails if any <code>client_id</code> column in the schema has no tag. Terraform's plan also shows drift on the columns it declares.</li>
+        </ol>
       </div>
-      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Three ways to tag</button>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Tags and policy as code: Terraform and Asset Bundles</button>
+      <div class="panel"><div class="panel-in">
+        <pre class="code-block"><span class="c"># Terraform: governed tag, column tag and ABAC policy (all GA in the provider)</span>
+resource "databricks_tag_policy" "tenant" {
+  tag_key = "tenant_isolation_key"
+  values  = [{ name = "true" }]
+}
+
+resource "databricks_entity_tag_assignment" "client_col" {
+  entity_type = "columns"
+  entity_name = "main.analytics.gold_kpis.client_id"
+  tag_key     = databricks_tag_policy.tenant.tag_key
+  tag_value   = "true"
+}
+
+resource "databricks_policy_info" "client_isolation" {
+  name                  = "client_isolation"
+  on_securable_type     = "SCHEMA"
+  on_securable_fullname = "main.analytics"
+  policy_type           = "POLICY_TYPE_ROW_FILTER"
+  for_securable_type    = "TABLE"
+  to_principals         = ["account users"]
+  except_principals     = ["pipeline-owners"]
+  match_columns = [{ condition = "hasTag('tenant_isolation_key')", alias = "tenant" }]
+  row_filter = {
+    function_name = "main.analytics.rls_client_filter"
+    using         = [{ alias = "tenant" }]
+  }
+}</pre>
+        <pre class="code-block"><span class="c"># Asset Bundles: tag after the pipeline has built the tables</span>
+resources:
+  jobs:
+    refresh_and_protect:
+      tasks:
+        - task_key: refresh
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.gold.id}
+        - task_key: tag_and_protect
+          depends_on:
+            - task_key: refresh
+          sql_task:
+            warehouse_id: ${var.warehouse_id}
+            file:
+              path: ../governance/tags_and_policy.sql   <span class="c"># ALTER … SET TAGS; CREATE POLICY …</span></pre>
+        <div class="note">Terraform suits the account-level and declarative parts (the governed tag, the policy). A SQL task in the bundle suits tags on tables the pipeline creates, because it runs after they exist. Many teams use both.</div>
+        <div class="refs">
+          <div class="t-label">References</div>
+          <a href="https://registry.terraform.io/providers/databricks/databricks/latest/docs/resources/tag_policy" target="_blank" rel="noopener">Terraform: databricks_tag_policy</a>
+          <a href="https://registry.terraform.io/providers/databricks/databricks/latest/docs/resources/entity_tag_assignment" target="_blank" rel="noopener">Terraform: databricks_entity_tag_assignment</a>
+          <a href="https://registry.terraform.io/providers/databricks/databricks/latest/docs/resources/policy_info" target="_blank" rel="noopener">Terraform: databricks_policy_info</a>
+          <a href="https://docs.databricks.com/aws/en/dev-tools/bundles/resources" target="_blank" rel="noopener">Bundle resources</a>
+        </div>
+      </div></div>
+      <button class="toggle" aria-expanded="false"><span class="chev">▼</span> Safety nets beyond the deployment</button>
       <div class="panel"><div class="panel-in">
         <ul class="plain">
-          <li>In the deployment (recommended): an <code>ALTER … SET TAGS</code> step in the bundle, so tagging is reviewed and versioned with the code.</li>
           <li>Data Classification (GA): scans and tags sensitive columns, with new tables "typically scanned within 24 hours". Useful as a safety net, but too slow to be the primary control.</li>
-          <li>Tag automation (Beta): rule-based tagging. Not recommended as the control while it's in Beta.</li>
+          <li>Tag automation (Beta): rule-based tagging. Not suitable as the control while it's in Beta.</li>
         </ul>
         <div class="refs">
           <div class="t-label">References</div>
@@ -626,7 +689,8 @@ USING COLUMNS (tenant);</pre>
         </div>
       </div></div>
     </article>
-  </section>
+  
+</section>
 
   <!-- 03 -->
   <section class="block" id="coverage">
